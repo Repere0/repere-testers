@@ -57,4 +57,14 @@ if [ -n "$REC" ]; then
   for _ in $(seq 1 30); do kill -0 "$REC" 2>/dev/null || break; sleep 1; done
   cat "$RUNNER_TEMP/rec.log"; ls -l "results/$PERSONA/video"
 fi
+# DIAGNOSTIC 08/12/2026 : garder les preuves d'une fermeture de l'app (rapports de plantage récents, journal système
+# de l'app et de SpringBoard), chiffrés avec le reste des résultats. Sans rapport de plantage de l'app, une fermeture
+# vient d'ailleurs (raccourci clavier, système), pas d'un plantage.
+mkdir -p "results/$PERSONA/diagnostic"
+find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -90 -exec cp {} "results/$PERSONA/diagnostic/" \; 2>/dev/null || true
+ls -l "results/$PERSONA/diagnostic"
+xcrun simctl spawn "$UDID" log show --last 60m --style compact \
+  --predicate "process == \"SpringBoard\" AND eventMessage CONTAINS \"$APP_ID\" OR eventMessage CONTAINS[c] \"terminat\" AND eventMessage CONTAINS \"$APP_ID\"" \
+  2>/dev/null | tail -3000 > "results/$PERSONA/diagnostic/journal-app.txt" || true
+echo "Journal : $(wc -l < "results/$PERSONA/diagnostic/journal-app.txt") lignes ; rapports .ips : $(ls "results/$PERSONA/diagnostic" | grep -c ips)"
 echo "Agent finished (exit $CODE), $(ls "results/$PERSONA" | wc -l) files"
